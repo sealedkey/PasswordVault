@@ -1,0 +1,28 @@
+# ── Vault data (NEVER commit these) ──────────────────────────────────────────
+vault.enc
+backups/
+
+# ── Session cache (contains derived key) ─────────────────────────────────────
+.pv_session_*.json
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# ── OS junk ───────────────────────────────────────────────────────────────────
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.suo
+.vs/

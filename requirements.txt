@@ -1,0 +1,5 @@
+# PasswordVault — Python dependencies
+# Install with:  pip install -r requirements.txt
+
+cryptography>=41.0.0   # AES-256-GCM, PBKDF2-HMAC-SHA256
+pyperclip>=1.8.2       # Clipboard support for `password copy`
