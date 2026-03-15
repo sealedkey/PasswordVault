@@ -1,9 +1,13 @@
 # ── Vault data (NEVER commit these) ──────────────────────────────────────────
 vault.enc
 backups/
+config.json
+*.env
+.env.*
 
-# ── Session cache (contains derived key) ─────────────────────────────────────
+# ── Session & brute-force state (temp files with key material) ────────────────
 .pv_session_*.json
+.pv_bf_*.json
 
 # ── Python ────────────────────────────────────────────────────────────────────
 __pycache__/
@@ -15,6 +19,13 @@ env/
 *.egg-info/
 dist/
 build/
+
+# ── Test / CI artefacts ───────────────────────────────────────────────────────
+.pytest_cache/
+pytest-cache-files-*/
+htmlcov/
+.coverage
+coverage.xml
 
 # ── OS junk ───────────────────────────────────────────────────────────────────
 Thumbs.db

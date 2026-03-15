@@ -1,0 +1,14 @@
+# wallet.sample
+# ─────────────────────────────────────────────────────────────────────────────
+# Example of a single crypto wallet entry as stored internally (decrypted JSON).
+# All values are placeholders — no real keys or seed phrases.
+# ─────────────────────────────────────────────────────────────────────────────
+
+{
+  "address":     "REDACTED_EXAMPLE",
+  "private_key": "REDACTED_EXAMPLE",
+  "seed_phrase": "REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE REDACTED_EXAMPLE",
+  "notes":       "REDACTED_EXAMPLE",
+  "created":     "2024-01-01 00:00:00",
+  "modified":    "2024-01-01 00:00:00"
+}

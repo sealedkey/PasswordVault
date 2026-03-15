@@ -1,0 +1,39 @@
+# vault.example
+# ─────────────────────────────────────────────────────────────────────────────
+# This file is a structural reference only.
+# It contains NO real credentials, keys, or sensitive data.
+#
+# The actual vault file (vault.enc) is a binary AES-256-GCM encrypted blob.
+# This YAML-like representation shows what the decrypted JSON structure
+# looks like internally — for documentation purposes.
+#
+# DO NOT store real data here. DO NOT commit vault.enc.
+# ─────────────────────────────────────────────────────────────────────────────
+
+version: 1
+
+entries:
+  example-account:
+    username: "user@example.com"
+    password: "REDACTED_EXAMPLE"
+    url:      "https://example.com"
+    notes:    "Example entry — replace with real data after vault init"
+    created:  "2024-01-01 00:00:00"
+    modified: "2024-01-01 00:00:00"
+
+  github:
+    username: "REDACTED_EXAMPLE"
+    password: "REDACTED_EXAMPLE"
+    url:      "https://github.com"
+    notes:    ""
+    created:  "2024-01-01 00:00:00"
+    modified: "2024-01-01 00:00:00"
+
+wallets:
+  example-wallet:
+    address:     "REDACTED_EXAMPLE"
+    private_key: "REDACTED_EXAMPLE"
+    seed_phrase: "REDACTED_EXAMPLE"
+    notes:       "Example wallet — not real"
+    created:     "2024-01-01 00:00:00"
+    modified:    "2024-01-01 00:00:00"

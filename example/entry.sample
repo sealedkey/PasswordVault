@@ -1,0 +1,14 @@
+# entry.sample
+# ─────────────────────────────────────────────────────────────────────────────
+# Example of a single password entry as stored internally (decrypted JSON).
+# All values are placeholders — no real credentials.
+# ─────────────────────────────────────────────────────────────────────────────
+
+{
+  "username": "REDACTED_EXAMPLE",
+  "password": "REDACTED_EXAMPLE",
+  "url":      "https://REDACTED_EXAMPLE.com",
+  "notes":    "REDACTED_EXAMPLE",
+  "created":  "2024-01-01 00:00:00",
+  "modified": "2024-01-01 00:00:00"
+}

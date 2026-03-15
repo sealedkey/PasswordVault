@@ -17,14 +17,17 @@ The plaintext that gets encrypted is a UTF-8 JSON document:
     "version": 1,
     "entries": {
       "<name>": {
-        "username": "...",
-        "password": "...",
-        "url":      "...",
-        "notes":    "...",
-        "created":  "ISO-8601",
-        "modified": "ISO-8601"
-      },
-      ...
+        "username": "...", "password": "...",
+        "url": "...", "notes": "...",
+        "created": "ISO-8601", "modified": "ISO-8601"
+      }
+    },
+    "wallets": {
+      "<name>": {
+        "address": "...", "private_key": "...",
+        "seed_phrase": "...", "notes": "...",
+        "created": "ISO-8601", "modified": "ISO-8601"
+      }
     }
   }
 """
@@ -99,6 +102,62 @@ class VaultEntry:
         self.modified = datetime.now().isoformat(timespec="seconds")
 
 
+# ── Wallet data model ─────────────────────────────────────────────────────────
+class WalletEntry:
+    """
+    Container for a single crypto wallet record.
+    Stores address, private key OR seed phrase, and optional notes.
+    Encrypted at the vault level — nothing is stored in plaintext.
+    """
+
+    __slots__ = ("name", "address", "private_key", "seed_phrase",
+                 "notes", "created", "modified")
+
+    def __init__(
+        self,
+        name:         str,
+        address:      str = "",
+        private_key:  str = "",
+        seed_phrase:  str = "",
+        notes:        str = "",
+        created:      Optional[str] = None,
+        modified:     Optional[str] = None,
+    ) -> None:
+        now = datetime.now().isoformat(timespec="seconds")
+        self.name        = name
+        self.address     = address
+        self.private_key = private_key
+        self.seed_phrase = seed_phrase
+        self.notes       = notes
+        self.created     = created  or now
+        self.modified    = modified or now
+
+    def to_dict(self) -> dict:
+        return {
+            "address":     self.address,
+            "private_key": self.private_key,
+            "seed_phrase": self.seed_phrase,
+            "notes":       self.notes,
+            "created":     self.created,
+            "modified":    self.modified,
+        }
+
+    @classmethod
+    def from_dict(cls, name: str, data: dict) -> "WalletEntry":
+        return cls(
+            name        = name,
+            address     = data.get("address",     ""),
+            private_key = data.get("private_key", ""),
+            seed_phrase = data.get("seed_phrase", ""),
+            notes       = data.get("notes",       ""),
+            created     = data.get("created"),
+            modified    = data.get("modified"),
+        )
+
+    def touch(self) -> None:
+        self.modified = datetime.now().isoformat(timespec="seconds")
+
+
 # ── Vault manager ──────────────────────────────────────────────────────────────
 class VaultManager:
     """
@@ -115,10 +174,11 @@ class VaultManager:
     """
 
     def __init__(self) -> None:
-        self._entries:    Dict[str, VaultEntry] = {}
-        self._key:        Optional[bytes]        = None
-        self._salt:       Optional[bytes]        = None
-        self._vault_path: Optional[Path]         = None
+        self._entries:    Dict[str, VaultEntry]  = {}
+        self._wallets:    Dict[str, WalletEntry] = {}
+        self._key:        Optional[bytes]         = None
+        self._salt:       Optional[bytes]         = None
+        self._vault_path: Optional[Path]          = None
 
     # ── Initialisation & loading ──────────────────────────────────────────────
     def init(self, vault_path: Path, master_password: str) -> None:
@@ -179,6 +239,11 @@ class VaultManager:
         self._entries    = {
             name: VaultEntry.from_dict(name, entry_data)
             for name, entry_data in data.get("entries", {}).items()
+        }
+        # Wallets section — empty dict if vault was created before wallet support
+        self._wallets = {
+            name: WalletEntry.from_dict(name, w)
+            for name, w in data.get("wallets", {}).items()
         }
 
     def reload_with_new_key(self, master_password: str) -> None:
@@ -294,30 +359,73 @@ class VaultManager:
 
     # ── Internal helpers ──────────────────────────────────────────────────────
     def _persist(self) -> None:
-        """Serialise entries to JSON, encrypt with AES-256-GCM, write to disk."""
+        """Serialise entries + wallets to JSON, encrypt, write to disk."""
         payload = {
             "version": VAULT_FORMAT_VERSION,
             "entries": {
                 name: entry.to_dict()
                 for name, entry in self._entries.items()
             },
+            "wallets": {
+                name: w.to_dict()
+                for name, w in self._wallets.items()
+            },
         }
         plaintext = json.dumps(payload, ensure_ascii=False, indent=None).encode("utf-8")
         blob      = crypto.encrypt(plaintext, self._key)
-
-        # Atomic-ish write: salt first, then the encrypted blob
         self._vault_path.write_bytes(self._salt + blob)
 
     def _name_exists(self, name: str) -> bool:
         return any(k.lower() == name.lower() for k in self._entries)
 
     def _canonical_key(self, name: str) -> Optional[str]:
-        """Return the exact dict key matching *name* (case-insensitive), or None."""
         target = name.lower()
         for k in self._entries:
             if k.lower() == target:
                 return k
         return None
+
+    def _wallet_key(self, name: str) -> Optional[str]:
+        target = name.lower()
+        for k in self._wallets:
+            if k.lower() == target:
+                return k
+        return None
+
+    # ── Wallet CRUD ───────────────────────────────────────────────────────────
+    def add_wallet(self, wallet: "WalletEntry") -> None:
+        if self._wallet_key(wallet.name):
+            raise KeyError(f"Wallet '{wallet.name}' already exists.")
+        self._wallets[wallet.name] = wallet
+        self._persist()
+
+    def get_wallet(self, name: str) -> Optional["WalletEntry"]:
+        key = self._wallet_key(name)
+        return self._wallets[key] if key else None
+
+    def update_wallet(self, wallet: "WalletEntry") -> None:
+        key = self._wallet_key(wallet.name)
+        if key is None:
+            raise KeyError(f"Wallet '{wallet.name}' not found.")
+        wallet.touch()
+        del self._wallets[key]
+        self._wallets[wallet.name] = wallet
+        self._persist()
+
+    def delete_wallet(self, name: str) -> bool:
+        key = self._wallet_key(name)
+        if key is None:
+            return False
+        del self._wallets[key]
+        self._persist()
+        return True
+
+    def list_wallets(self) -> List[str]:
+        return sorted(self._wallets.keys(), key=str.lower)
+
+    @property
+    def wallet_count(self) -> int:
+        return len(self._wallets)
 
 
 # ── Fuzzy scoring ─────────────────────────────────────────────────────────────

@@ -1,0 +1,12 @@
+# config.sample
+# ─────────────────────────────────────────────────────────────────────────────
+# Copy this file to config.json (project root) and adjust as needed.
+# config.json is git-ignored — it is never committed.
+#
+# DEV_MODE: true  → enables additional debug output and developer messages.
+#           false → production mode (default).
+# ─────────────────────────────────────────────────────────────────────────────
+
+{
+  "DEV_MODE": false
+}

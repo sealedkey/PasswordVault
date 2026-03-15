@@ -1,0 +1,157 @@
+name: Security Scan
+
+# Runs on every push and pull request to main / master.
+# Also available for manual dispatch from the Actions tab.
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+
+  # ── 1. Sensitive-file scan ──────────────────────────────────────────────────
+  secrets-scan:
+    name: Block sensitive files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # full history for accurate diff
+
+      - name: Check for blocked files
+        run: |
+          echo "Checking for sensitive files in the repository..."
+
+          FAIL=0
+
+          BLOCKED=(
+            "vault.enc"
+            "config.json"
+          )
+
+          for f in "${BLOCKED[@]}"; do
+            if find . -name "$f" -not -path './.git/*' | grep -q .; then
+              echo "::error::Blocked file found in tree: $f"
+              FAIL=1
+            fi
+          done
+
+          # Block any file inside backups/
+          if find . -path './backups/*' -not -path './.git/*' | grep -q .; then
+            echo "::error::Files found inside backups/ — this directory must not be committed"
+            FAIL=1
+          fi
+
+          # Block session / brute-force state files
+          if find . -name '.pv_session_*.json' -o -name '.pv_bf_*.json' \
+               | grep -v '.git' | grep -q .; then
+            echo "::error::PasswordVault session/state files found (.pv_session_* or .pv_bf_*)"
+            FAIL=1
+          fi
+
+          # Block .env files
+          if find . -name '*.env' -o -name '.env.*' \
+               | grep -v '.git' | grep -q .; then
+            echo "::error::.env files found in repository"
+            FAIL=1
+          fi
+
+          # Block .pem / .key / .p12 / .pfx
+          if find . \( -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' \) \
+               -not -path './.git/*' | grep -q .; then
+            echo "::error::Private key file found (*.pem / *.key / *.p12 / *.pfx)"
+            FAIL=1
+          fi
+
+          if [ "$FAIL" -eq 1 ]; then
+            echo ""
+            echo "One or more sensitive files were detected in the repository."
+            echo "Remove them, add to .gitignore, and purge from git history before merging."
+            exit 1
+          fi
+
+          echo "No sensitive files found."
+
+      - name: Scan diff for secret patterns
+        run: |
+          # Only scan the diff vs the base branch on PRs; full HEAD otherwise
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DIFF=$(git diff origin/${{ github.base_ref }}...HEAD -- . \
+                   ':(exclude).git' 2>/dev/null || true)
+          else
+            DIFF=$(git show HEAD -- . ':(exclude).git' 2>/dev/null || true)
+          fi
+
+          WARN=0
+
+          # Private key headers
+          if echo "$DIFF" | grep -qE "BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY"; then
+            echo "::warning::Private key header pattern found in diff"
+            WARN=1
+          fi
+
+          # 64-char hex strings (possible raw keys / hashes with real entropy)
+          if echo "$DIFF" | grep -qE "\+[^+].*[0-9a-fA-F]{64,}"; then
+            echo "::warning::Long hex string found in diff — verify it is not a raw private key"
+            WARN=1
+          fi
+
+          if [ "$WARN" -eq 1 ]; then
+            echo ""
+            echo "Pattern warnings above require manual review before merge."
+            echo "This step does not fail the build — review is the responsibility of the PR author."
+          else
+            echo "No secret patterns detected in diff."
+          fi
+
+  # ── 2. Python lint + tests ───────────────────────────────────────────────────
+  test:
+    name: Lint & test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run unit tests
+        run: |
+          python -m pytest tests/ -v --tb=short
+
+  # ── 3. Dependency audit ──────────────────────────────────────────────────────
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Audit dependencies
+        run: pip-audit -r requirements.txt
